@@ -88,7 +88,6 @@ async function callGeminiWithRetry(apiKey, payload, retries = 3) {
 }
 
 
-const data = await response.json();
 const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
 if (!rawText) {
   throw new Error("Empty response from Gemini API.");
