@@ -3,7 +3,7 @@ name: Daily Klang Valley Briefing
 on:
   schedule:
     - cron: "0 21 * * *" # 05:00 AM +08 (Asia/Kuala_Lumpur)
-  workflow_dispatch: { }
+  workflow_dispatch: {}
 
 permissions:
   contents: write
