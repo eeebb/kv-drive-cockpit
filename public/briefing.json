@@ -1,0 +1,14 @@
+{
+  "updatedAt": "2026-12-05T01:49:00.000Z",
+  "dateLabel": "Sat 05 Dec 2026",
+  "headlineCall": "Waiting for first GitHub Actions run to populate today's Klang Valley shift feed.",
+  "nextBigEvent": "Run the Daily Klang Valley Briefing workflow in Actions to load live events.",
+  "windows": [],
+  "thermalAndAc": {
+    "morningMidday": "Warm and sticky — keep cabin AC on recirculate at 21-22°C.",
+    "afternoonStorm": "Watch for afternoon thunderstorm cells between 15:00 and 18:00.",
+    "eveningNight": "Cooler evening air; drop blower speed after 20:30."
+  },
+  "disruptions": [],
+  "events": []
+}
