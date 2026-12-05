@@ -59,25 +59,34 @@ Return ONLY valid JSON matching this schema:
 }
 `;
 
-const response = await fetch(
-  `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
-  {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      tools: [{ google_search: {} }],
-      generationConfig: {
-        responseMimeType: "application/json",
-      },
-    }),
-  }
-);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-if (!response.ok) {
-  const errText = await response.text();
-  throw new Error(`Gemini API error ${response.status}: ${errText}`);
+async function callGeminiWithRetry(apiKey, payload, retries = 3) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.ok) {
+      return await res.json();
+    }
+
+    const errText = await res.text();
+    if (res.status === 429 && attempt < retries) {
+      const waitMs = (attempt + 1) * 5000;
+      console.warn(`Rate limited (429). Retrying in ${waitMs / 1000}s...`);
+      await sleep(waitMs);
+      continue;
+    }
+
+    throw new Error(`Gemini API error ${res.status}: ${errText}`);
+  }
 }
+
 
 const data = await response.json();
 const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
