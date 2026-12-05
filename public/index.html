@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>drive — Klang Valley E-Hailing</title>
+  <meta name="description" content="Klang Valley e-hailing briefing. Weather, radar, terminals, events, and where to work." />
+  <meta name="theme-color" content="#101410" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root, [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #101410;
+      --surface: #18211c;
+      --surface-2: #24302a;
+      --fg: #e8f2ea;
+      --muted: #9aafa2;
+      --line: #314038;
+      --hot: #3dba6a;
+      --hot-soft: #173224;
+      --on-hot: #06210f;
+      --warm: #e2b340;
+      --warm-soft: #332b14;
+      --alert: #e08a62;
+      --alert-soft: #3a241c;
+    }
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg: #f2f5f0;
+      --surface: #ffffff;
+      --surface-2: #e6eee7;
+      --fg: #142018;
+      --muted: #3f5348;
+      --line: #d3e0d6;
+      --hot: #0f7a3c;
+      --hot-soft: #e3f6ea;
+      --on-hot: #f5fff8;
+      --warm: #8a5e00;
+      --warm-soft: #fbf3dc;
+      --alert: #a33b1c;
+      --alert-soft: #fde8e0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Barlow", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-display { font-family: "Barlow Condensed", "Barlow", sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .top-bar { height: 4px; background: var(--hot); }
+    .container {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 0 16px 48px;
+    }
+    @media (min-width: 900px) {
+      .container { max-width: 1020px; }
+      .cockpit-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        align-items: start;
+      }
+      .span-2 { grid-column: 1 / -1; }
+    }
+    header.sticky-head {
+      position: sticky;
+      top: 0;
+      z-index: 400;
+      background: color-mix(in srgb, var(--bg) 95%, transparent);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 0;
+      margin-bottom: 14px;
+    }
+    .head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .brand-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--hot); display: inline-block; }
+    .brand-title { font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: 0.02em; display: flex; align-items: center; gap: 8px; }
+    .sub-muted { font-size: 13px; color: var(--muted); font-weight: 500; margin-top: 4px; }
+    .icon-btn {
+      min-height: 44px; min-width: 44px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--fg);
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; font-weight: 600; padding: 0 12px; gap: 6px;
+    }
+    .icon-btn.active { background: var(--hot-soft); color: var(--hot); border-color: var(--hot); }
+    .clock-date { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-top: 10px; }
+    .clock-big { font-size: 52px; font-weight: 700; line-height: 1; margin-top: 4px; }
+    .btn-primary {
+      width: 100%; min-height: 48px; border-radius: 12px;
+      background: var(--hot); color: var(--on-hot);
+      border: none; font-size: 15px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary:disabled { opacity: 0.7; cursor: wait; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      margin-top: 14px;
+    }
+    .card-soft-alert { background: var(--alert-soft); border-color: transparent; }
+    .card-soft-warm { background: var(--warm-soft); border-color: transparent; }
+    .eyebrow { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .eyebrow-hot { color: var(--hot); }
+    .eyebrow-warm { color: var(--warm); }
+    .eyebrow-alert { color: var(--alert); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label.field-label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+    select, input[type="number"], input[type="text"], textarea {
+      width: 100%; min-height: 44px; border-radius: 12px;
+      border: 1px solid var(--line); background: var(--surface-2);
+      color: var(--fg); padding: 10px 12px; font-size: 15px; font-family: inherit;
+    }
+    textarea { min-height: 64px; resize: vertical; }
+    .hourly-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-top: 12px; }
+    .hour-chip {
+      flex: 0 0 66px; background: var(--surface-2); border-radius: 12px;
+      padding: 8px 4px; text-align: center;
+    }
+    .map-box {
+      height: 290px; width: 100%; border-radius: 14px;
+      overflow: hidden; border: 1px solid var(--line); margin-top: 12px;
+      background: var(--surface-2);
+    }
+    .badge {
+      border-radius: 999px; padding: 3px 10px; font-size: 12px;
+      font-weight: 700; white-space: nowrap;
+    }
+    .badge-high { background: var(--hot-soft); color: var(--hot); }
+    .badge-solid { background: var(--warm-soft); color: var(--warm); }
+    .badge-mild { background: var(--surface-2); color: var(--muted); }
+    .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .item-row { background: var(--surface-2); border-radius: 12px; padding: 12px; }
+    .tabs { display: flex; gap: 8px; margin-top: 10px; }
+    .tab-btn {
+      flex: 1; min-height: 40px; border-radius: 10px;
+      border: 1px solid var(--line); background: var(--surface-2);
+      color: var(--fg); font-weight: 600; font-size: 13px; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--hot-soft); color: var(--hot); border-color: var(--hot); }
+    .timeline-bar { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    input[type="range"] { flex: 1; accent-color: var(--hot); cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="top-bar"></div>
+  <div class="container">
+    <header class="sticky-head">
+      <div class="head-row">
+        <div>
+          <div class="brand-title"><span class="brand-dot"></span><span>drive</span></div>
+          <p class="sub-muted">Klang Valley · e-hailing cockpit</p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button id="radarBtn" type="button" class="icon-btn" title="Toggle RainViewer radar">Radar</button>
+          <button id="themeBtn" type="button" class="icon-btn" aria-label="Toggle theme">Theme</button>
+        </div>
+      </div>
+      <p id="dateLine" class="clock-date">Loading date · Kuala Lumpur</p>
+      <p id="clockBig" class="font-display clock-big tabular-nums">--:--:--</p>
+    </header>
+
+    <button id="refreshBtn" type="button" class="btn-primary">Update briefing</button>
+    <p id="statusLine" class="sub-muted" style="text-align:center;">Fetching ./briefing.json &amp; live weather...</p>
+
+    <section class="card" aria-live="polite">
+      <p class="eyebrow eyebrow-hot">The call</p>
+      <p id="headlineCall" style="font-size:18px;font-weight:700;line-height:1.35;margin-top:4px;">Loading shift call...</p>
+      <p id="nextBigEvent" class="eyebrow-warm" style="font-size:14px;font-weight:600;margin-top:8px;"></p>
+    </section>
+
+    <div class="cockpit-grid">
+      <div>
+        <section class="card">
+          <p class="eyebrow">Positioning &amp; quest</p>
+          <div style="margin-top:10px;">
+            <label class="field-label" for="zoneSelect">Where you are</label>
+            <div style="display:flex;gap:8px;">
+              <select id="zoneSelect">
+                <option value="">Not set</option>
+                <option value="klcc-bb">KLCC / Bukit Bintang</option>
+                <option value="trx">TRX / Merdeka 118</option>
+                <option value="mont-kiara">Mont Kiara / Hartamas / MITEC</option>
+                <option value="sunway">Sunway / Subang cluster</option>
+                <option value="damansara">1 Utama / 3 Damansara</option>
+                <option value="midvalley">Mid Valley / Bangsar / KL Sentral</option>
+                <option value="bukit-jalil">Bukit Jalil</option>
+                <option value="cheras">Cheras / Pandan / Ampang</option>
+                <option value="klia">KLIA / klia2</option>
+                <option value="genting">Genting / Gombak</option>
+              </select>
+              <button id="gpsBtn" type="button" class="icon-btn" title="Use current GPS">GPS</button>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:12px;">
+            <div>
+              <label class="field-label" for="homeSelect">Home base</label>
+              <select id="homeSelect">
+                <option value="3.1360,101.7580|Pandan Cahaya / Ampang">Pandan Cahaya / Ampang</option>
+                <option value="3.0738,101.5183|Shah Alam">Shah Alam</option>
+                <option value="3.1185,101.6776|Bangsar / Kerinchi">Bangsar / Kerinchi</option>
+                <option value="3.1729,101.6939|Sentul / Titiwangsa">Sentul / Titiwangsa</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Home rebound</label>
+              <div id="homeDistBadge" class="item-row" style="min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:600;">Set zone or GPS</div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:12px;">
+            <div>
+              <label class="field-label" for="boltDone">Bolt trips done</label>
+              <input id="boltDone" type="number" min="0" inputmode="numeric" placeholder="0" />
+            </div>
+            <div>
+              <label class="field-label" for="boltTarget">Bolt target</label>
+              <input id="boltTarget" type="number" min="0" inputmode="numeric" placeholder="0" />
+            </div>
+          </div>
+
+          <div style="margin-top:12px;">
+            <label class="field-label" for="promoNotes">Promo &amp; shift notes</label>
+            <textarea id="promoNotes" placeholder="Quest window, rain promo, zones you're avoiding..."></textarea>
+          </div>
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">Klang Valley</p>
+          <h2 style="font-size:20px;font-weight:700;margin-top:2px;">Weather, haze &amp; cabin AC</h2>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-top:10px;">
+            <div>
+              <p id="tempNow" class="font-display tabular-nums" style="font-size:48px;line-height:1;">--°</p>
+              <p id="feelLine" class="sub-muted">Feels --° · Humidity --%</p>
+              <p id="condLine" style="font-size:16px;font-weight:700;margin-top:4px;">Loading...</p>
+              <p id="rainAlertLine" class="eyebrow-alert" style="font-size:14px;font-weight:600;margin-top:4px;"></p>
+            </div>
+            <p id="aqiLine" class="sub-muted" style="text-align:right;max-width:170px;">AQI --</p>
+          </div>
+          <div id="hourlyStrip" class="hourly-strip"></div>
+          <div id="thermalBox" class="stack"></div>
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">Major hubs &amp; terminals</p>
+          <h2 style="font-size:20px;font-weight:700;margin-top:2px;">KLIA, Genting, TBG/TBS &amp; Cruise</h2>
+          <div id="terminalsList" class="stack">
+            <div class="item-row">
+              <strong>KLIA T1 &amp; T2 (+45m Kerbside Lag)</strong>
+              <p class="sub-muted">Passengers hail 35–55 mins after landing once immigration and bags clear. Watch widebody banks and early-morning city-to-KLIA outbound runs.</p>
+            </div>
+            <div class="item-row">
+              <strong>Genting Highlands &amp; Awana / GPO</strong>
+              <p class="sub-muted">Check summit mist/rain and Arena of Stars show egress; price steep uphill fuel burn plus downhill braking and empty Gombak return.</p>
+            </div>
+            <div class="item-row">
+              <strong>TBG, TBS &amp; KL Sentral</strong>
+              <p class="sub-muted">ETS trains dump suitcase passengers in waves; Sunday evening East Coast arrivals into TBG connect cleanly back toward MRR2/Ampang.</p>
+            </div>
+            <div class="item-row">
+              <strong>Mid Valley (MVEC) &amp; Port Klang Cruise (PKCT)</strong>
+              <p class="sub-muted">Use The Gardens / Abdullah Hukum during rain or MVEC expos; treat PKCT turnaround ships vs luxury tour-bus calls separately to avoid deadhead losses.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section class="card">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;">
+            <div>
+              <p class="eyebrow">Live map &amp; timeline</p>
+              <h2 style="font-size:20px;font-weight:700;margin-top:2px;">Hotspots &amp; shift projection</h2>
+            </div>
+            <button id="liveTimeBtn" type="button" class="icon-btn active" style="min-height:36px;padding:0 10px;font-size:13px;">LIVE</button>
+          </div>
+          <div class="timeline-bar">
+            <span id="scrubLabel" class="font-display tabular-nums" style="font-size:18px;font-weight:700;min-width:52px;">NOW</span>
+            <input id="timeScrubber" type="range" min="360" max="1435" step="15" value="570" />
+          </div>
+          <div id="map" class="map-box"></div>
+          <p class="sub-muted">Scrub time to preview hotspot demand shifts; toggle Radar for live RainViewer cells.</p>
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">Priority &amp; road watch</p>
+          <h2 style="font-size:20px;font-weight:700;margin-top:2px;">Key situation</h2>
+          <div id="disruptionsList" class="stack"></div>
+        </section>
+
+        <section class="card">
+          <p class="eyebrow">Events &amp; 7-day radar</p>
+          <h2 style="font-size:20px;font-weight:700;margin-top:2px;">What's on</h2>
+          <div class="tabs">
+            <button id="tabToday" type="button" class="tab-btn active">Today</button>
+            <button id="tabWeek" type="button" class="tab-btn">Next 7 days</button>
+          </div>
+          <div id="eventsList" class="stack"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ZONES = {
+      "klcc-bb": { label: "KLCC / Bukit Bintang", coords: [3.1519, 101.7123] },
+      "trx": { label: "TRX / Merdeka 118", coords: [3.1426, 101.7192] },
+      "mont-kiara": { label: "Mont Kiara / Hartamas / MITEC", coords: [3.1714, 101.6510] },
+      "sunway": { label: "Sunway / Subang cluster", coords: [3.0733, 101.6067] },
+      "damansara": { label: "1 Utama / 3 Damansara", coords: [3.1479, 101.6156] },
+      "midvalley": { label: "Mid Valley / Bangsar / KL Sentral", coords: [3.1187, 101.6774] },
+      "bukit-jalil": { label: "Bukit Jalil", coords: [3.0547, 101.6917] },
+      "cheras": { label: "Cheras / Pandan / Ampang", coords: [3.1200, 101.7450] },
+      "klia": { label: "KLIA / klia2", coords: [2.7456, 101.7072] },
+      "genting": { label: "Genting / Gombak", coords: [3.4237, 101.7932] }
+    };
+
+    const FALLBACK_BRIEFING = {
+      updatedAt: new Date().toISOString(),
+      dateLabel: "Klang Valley Shift",
+      headlineCall: "Connect ./briefing.json via GitHub Actions or tap Update briefing to refresh live feeds.",
+      nextBigEvent: "Live Klang Valley events populate from ./briefing.json",
+      windows: [],
+      thermalAndAc: {
+        morningMidday: "Warm and sticky — keep cabin AC on recirculate around 21–22°C.",
+        afternoonStorm: "Watch for afternoon rain cells; avoid low underpasses during heavy downpours.",
+        eveningNight: "Cooler evening air; ease blower speed after 20:30 to save fuel."
+      },
+      disruptions: [],
+      events: []
+    };
+
+    let briefingData = FALLBACK_BRIEFING;
+    let activeTab = "today";
+    let scrubMinutes = null; // null = LIVE clock
+    let radarOn = false;
+    let map, markersLayer, radarLayer;
+
+    function feelLabel(feels) {
+      if (feels == null) return "Warm and sticky";
+      if (feels >= 35) return "Oppressively hot and muggy";
+      if (feels >= 30) return "Warm, sticky, and humid";
+      return "Cool and comfortable";
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 1.32;
+    }
+
+    function updateHomeRebound() {
+      const [homeCoordsStr] = (localStorage.getItem("drive_home") || "3.1360,101.7580|Pandan Cahaya / Ampang").split("|");
+      const [hLat, hLon] = homeCoordsStr.split(",").map(Number);
+      const zoneKey = document.getElementById("zoneSelect").value;
+      const badge = document.getElementById("homeDistBadge");
+      if (!zoneKey || !ZONES[zoneKey]) {
+        badge.textContent = "Set zone or GPS";
+        return;
+      }
+      const [zLat, zLon] = ZONES[zoneKey].coords;
+      const km = haversineKm(zLat, zLon, hLat, hLon);
+      const mins = Math.max(5, Math.round((km / 34) * 60));
+      badge.textContent = `~${km.toFixed(1)} km · ~${mins} min home`;
+    }
+
+    function initMap() {
+      map = L.map("map", { zoomControl: true, scrollWheelZoom: false }).setView([3.139, 101.6869], 11);
+      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+        attribution: "&copy; OpenStreetMap &copy; CARTO",
+        maxZoom: 19
+      }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+      renderMapPins();
+    }
+
+    async function toggleRadar() {
+      radarOn = !radarOn;
+      document.getElementById("radarBtn").classList.toggle("active", radarOn);
+      if (!radarOn) {
+        if (radarLayer) { map.removeLayer(radarLayer); radarLayer = null; }
+        return;
+      }
+      try {
+        const res = await fetch("https://api.rainviewer.com/public/weather-maps.json");
+        const json = await res.json();
+        const latest = json?.radar?.past?.at(-1);
+        if (latest?.path) {
+          radarLayer = L.tileLayer(`${json.host}${latest.path}/256/{z}/{x}/{y}/2/1_1.png`, {
+            opacity: 0.65,
+            zIndex: 350
+          }).addTo(map);
+        }
+      } catch {
+        radarOn = false;
+        document.getElementById("radarBtn").classList.remove("active");
+      }
+    }
+
+    function renderMapPins() {
+      if (!markersLayer) return;
+      markersLayer.clearLayers();
+      Object.entries(ZONES).forEach(([key, z]) => {
+        const color = (key === "klcc-bb" || key === "trx" || key === "sunway") ? "#3dba6a" : "#e2b340";
+        const circle = L.circleMarker(z.coords, {
+          radius: 9,
+          color,
+          fillColor: color,
+          fillOpacity: 0.85,
+          weight: 2
+        }).bindPopup(`<strong>${z.label}</strong>`);
+        circle.on("click", () 
