@@ -7,6 +7,12 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-briefing"
+  cancel-in-progress: false
 
 jobs:
   refresh-briefing:
@@ -32,3 +38,25 @@ jobs:
           git add public/briefing.json
           git diff --staged --quiet || git commit -m "chore(briefing): update daily Klang Valley feed [skip ci]"
           git push
+
+  deploy:
+    needs: refresh-briefing
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload public folder artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./public"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
