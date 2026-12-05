@@ -1,0 +1,9 @@
+{
+  "name": "drive — Klang Valley E-Hailing",
+  "short_name": "drive",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#101410",
+  "theme_color": "#101410",
+  "description": "Live Klang Valley e-hailing shift briefing, weather, traffic radar, and event staging."
+}
